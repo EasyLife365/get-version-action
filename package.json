@@ -54,16 +54,30 @@
     "typescript": "^5.9.3"
   },
   "overrides": {
-    "glob@^10": "14.0.8",
-    "glob@^13": "14.0.8",
-    "minimatch@^10": "11.0.10",
+    "jest-config": {
+      "glob": "14.0.8"
+    },
+    "@jest/reporters": {
+      "glob": "14.0.8"
+    },
+    "jest-runtime": {
+      "glob": "14.0.8"
+    },
+    "test-exclude": {
+      "glob": "14.0.8",
+      "minimatch": "11.0.10"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.10"
+    },
     "minimatch@^11": "11.0.10",
     "cross-spawn@^7": "7.1.2"
   },
   "overridesNotes": {
-    "glob": "14.0.8 for GHSA-qxr8-q827-836c (13.0.5 to 14.0.5), GHSA-c6wh-w8c3-cv3g and GHSA-3g3m-2fjr-6pw4, and GHSA-hp5p-9wvv-f553 (14.0.6 to 14.0.7; a repository advisory, https://github.com/isaacs/node-glob/security/advisories/GHSA-hp5p-9wvv-f553). jest-config, @jest/reporters and jest-runtime ask for glob ^13, test-exclude for ^10; development only. 14.0.8 (2026-12-06) is a recorded exception to the 7-day rule: the only release that fixes hp5p, trusted publishing with SLSA provenance. Remove an entry when its parent asks for glob 14.0.8 or higher. rimraf 3 keeps glob 7.2.3, which has no affected code path. Owner: the monthly patch day (its security lane).",
+    "glob": "14.0.8 for GHSA-qxr8-q827-836c (13.0.5 to 14.0.5), GHSA-c6wh-w8c3-cv3g and GHSA-3g3m-2fjr-6pw4, and GHSA-hp5p-9wvv-f553 (14.0.6 to 14.0.7; a repository advisory, https://github.com/isaacs/node-glob/security/advisories/GHSA-hp5p-9wvv-f553). Keyed by parent: jest-config, @jest/reporters and jest-runtime ask for glob ^13, test-exclude for ^10; development only. 14.0.8 (2026-12-06) is a recorded exception to the 7-day rule: the only 14.x release that fixes hp5p, trusted publishing with SLSA provenance. Remove a parent's entry when that parent asks for glob 14.0.8 or higher. rimraf 3 keeps glob 7.2.3, which has no affected code path. Owner: the monthly patch day (its security lane).",
     "cross-spawn": "7.1.2 for GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), Windows command and argument injection, 7.0.0 to 7.1.0. eslint and execa ask for ^7.0.2/^7.0.3. Exact, so also a ceiling: move it when a later 7.x security release is 7 days old. Development only. Remove when both ask for 7.1.1 or higher. Owner: the monthly patch day (its security lane).",
-    "scope": "Keyed by range, not by parent: jest, test-exclude, typescript-estree, eslint and execa sit at several depths, and nested parent keys missed some copies. This repository has four runtime dependencies (@actions/core, @actions/github, child_process, semver), none of which asks for glob or cross-spawn, so the range keys reach only development tooling. Check that again before adding a runtime dependency.",
-    "minimatch": "11.0.10 for GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (7.0.0 to 11.0.7) and GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9). glob 14 asks for ^11.0.8, test-exclude and @typescript-eslint/typescript-estree for ^10.2.2; development only. Pinned exactly so a re-lock does not take a release under 7 days old. Remove when every parent asks for 11.0.10 or higher. The minimatch 3.1.5 copies (eslint family, rimraf 3) are outside the affected range. glob 14 loads a self-contained bundle by default, so audit cannot see the matcher inside it. Owner: the monthly patch day (its security lane)."
+    "scope": "Range keys are used only where the pinned version satisfies the key's own range (minimatch@^11, cross-spawn@^7): npm 10 matches a range key against the installed version, so a key like glob@^13 pinned to 14.0.8 is dropped by npm 10 and npm ci fails while npm 11 passes. Everything else is keyed by parent; npm applies a top-level parent key at every depth. This repository has four runtime dependencies (@actions/core, @actions/github, child_process, semver), none of which asks for glob, minimatch or cross-spawn, so the overrides reach only development tooling. Check that again before adding a runtime dependency, and check npm ci with npm 10 and npm 11 after changing a key.",
+    "minimatch": "11.0.10 for GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (7.0.0 to 11.0.7) and GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9). glob 14 asks for ^11.0.8 (the minimatch@^11 key), test-exclude and @typescript-eslint/typescript-estree for ^10.2.2 (keyed by parent); development only. minimatch 11 declares node 20 || >=22 and adds @isaacs/nonrecursive-glob-match (registry signature, no provenance); lint was checked on Node 18, which build-dist.yml still uses. Pinned exactly so a re-lock does not take a release under 7 days old. Remove a parent's entry when that parent asks for 11.0.10 or higher; move the pin when a later 11.x is 7 days old (11.0.11 from 2026-12-14). The minimatch 3.1.5 copies (eslint family, rimraf 3) are outside the affected range. glob 14 loads a self-contained bundle by default, so audit cannot see the matcher inside it. Owner: the monthly patch day (its security lane).",
+    "handlebars": "4.7.10 for GHSA-8r5x-fm3f-whwj, GHSA-p8wg-vrv2-v86f (critical) and GHSA-xw65-4hp5-5hc7: a lock update, no override, because ts-jest asks for ^4.7.9. Development only. Re-check after a lock regeneration. Owner: the monthly patch day (its security lane)."
   }
 }
