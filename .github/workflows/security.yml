@@ -16,6 +16,9 @@ on:
 
 permissions:
   contents: read
+  # The shared workflow reads the private EasyLife365 packages with its own job token and requests
+  # packages: read; a scope left out here makes GitHub refuse the whole run (EasyLife365/.github#219).
+  packages: read
 
 jobs:
   call-security:
