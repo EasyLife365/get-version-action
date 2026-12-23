@@ -16,6 +16,9 @@ on:
 
 permissions:
   contents: read
+  # Lets the shared workflow request packages: read (EasyLife365/.github#219); without it GitHub
+  # refuses the whole run.
+  packages: read
 
 jobs:
   call-security:
