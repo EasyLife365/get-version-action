@@ -1,4 +1,4 @@
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import { info, warning, error as coreError } from '@actions/core'
 import semver from 'semver'
 
@@ -92,11 +92,14 @@ export function extractLatestVersionFromGitTag(options: ExtractOptions = {}): Ve
   }
 }
 
+// Tag names are data from the repository: always pass them as arguments, never through a shell.
+function git(args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf-8' }).trim()
+}
+
 function getTags(prefix = 'v'): string[] {
   try {
-    const rawTags = execSync(`git tag --merged HEAD --list "${prefix}*" --sort=-v:refname`, {
-      encoding: 'utf-8'
-    }).trim()
+    const rawTags = git(['tag', '--merged', 'HEAD', '--list', `${prefix}*`, '--sort=-v:refname'])
 
     return rawTags
       .split(/\r?\n/)
@@ -115,11 +118,9 @@ function getTags(prefix = 'v'): string[] {
 
 function countCommitsSince(tag: string, hasValidTag: boolean): number {
   try {
-    const command = !hasValidTag
-      ? 'git rev-list --count HEAD'
-      : `git rev-list --count ${tag}..HEAD`
+    const range = hasValidTag ? `refs/tags/${tag}..HEAD` : 'HEAD'
 
-    return parseInt(execSync(command, { encoding: 'utf-8' }).trim(), 10) || 0
+    return parseInt(git(['rev-list', '--count', range]), 10) || 0
   } catch (err) {
     if (err instanceof Error) {
       warning(`Failed to count commits since tag "${tag}": ${err.message}`)

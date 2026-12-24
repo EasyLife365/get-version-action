@@ -21684,11 +21684,12 @@ function extractLatestVersionFromGitTag(options = {}) {
     isSemver: isSemver ? "true" : "false"
   };
 }
+function git(args) {
+  return (0, import_child_process.execFileSync)("git", args, { encoding: "utf-8" }).trim();
+}
 function getTags(prefix = "v") {
   try {
-    const rawTags = (0, import_child_process.execSync)(`git tag --merged HEAD --list "${prefix}*" --sort=-v:refname`, {
-      encoding: "utf-8"
-    }).trim();
+    const rawTags = git(["tag", "--merged", "HEAD", "--list", `${prefix}*`, "--sort=-v:refname"]);
     return rawTags.split(/\r?\n/).map((tag) => tag.trim()).map((tag) => ({ tag, semver: import_semver.default.valid(tag) || import_semver.default.coerce(tag) })).filter(({ semver: sv }) => sv !== null).sort((a, b) => import_semver.default.rcompare(a.semver, b.semver)).map(({ tag }) => tag);
   } catch (err) {
     if (err instanceof Error) {
@@ -21699,8 +21700,8 @@ function getTags(prefix = "v") {
 }
 function countCommitsSince(tag, hasValidTag) {
   try {
-    const command = !hasValidTag ? "git rev-list --count HEAD" : `git rev-list --count ${tag}..HEAD`;
-    return parseInt((0, import_child_process.execSync)(command, { encoding: "utf-8" }).trim(), 10) || 0;
+    const range = hasValidTag ? `refs/tags/${tag}..HEAD` : "HEAD";
+    return parseInt(git(["rev-list", "--count", range]), 10) || 0;
   } catch (err) {
     if (err instanceof Error) {
       warning(`Failed to count commits since tag "${tag}": ${err.message}`);

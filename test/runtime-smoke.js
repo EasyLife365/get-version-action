@@ -35,6 +35,23 @@ try {
   if (/(dynamic require .* not supported|ERR_REQUIRE_ESM|Cannot use import statement outside a module)/i.test(combinedOutput)) {
     throw new Error(`Regression detected in bundled runtime:\n${combinedOutput}`)
   }
+
+  // Git accepts these tag names; the bundled action must read them as text only.
+  const markerPath = path.join(tmpDir, 'marker')
+  const unusualTag = process.platform === 'win32' ? 'v9.9.9&md,marker&rem,' : 'v9.9.9$(touch$IFS\'marker\')'
+  run('git', ['tag', unusualTag], tmpDir)
+
+  const unusual = spawnSync('node', [path.resolve(__dirname, '..', 'dist', 'index.js')], {
+    cwd: tmpDir,
+    encoding: 'utf8'
+  })
+  const unusualOutput = `${unusual.stdout}\n${unusual.stderr}`
+  if (!unusualOutput.includes(`Commits since tag ${unusualTag}: 0`) || unusualOutput.includes('Failed to count commits')) {
+    throw new Error(`The unusual tag was not read as text:\n${unusualOutput}`)
+  }
+  if (fs.existsSync(markerPath)) {
+    throw new Error('A tag name was interpreted by a shell')
+  }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true })
 }
