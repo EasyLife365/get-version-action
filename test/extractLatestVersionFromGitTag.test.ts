@@ -11,7 +11,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('returns correct values when valid semver tag exists', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v1.2.3\nv1.2.0\nv1.1.0') // git tag list
       .mockImplementationOnce(() => '5') // commits since tag
 
@@ -30,8 +30,21 @@ describe('extractLatestVersionFromGitTag', () => {
     })
   })
 
+  test('passes the tag name to git as one argument', () => {
+    ;(childProcess.execFileSync as jest.Mock)
+      .mockImplementationOnce(() => 'v1.2.3$(id)')
+      .mockImplementationOnce(() => '2')
+
+    extractLatestVersionFromGitTag()
+
+    const calls = (childProcess.execFileSync as jest.Mock).mock.calls
+    expect(calls[0].slice(0, 2)).toEqual(['git', ['tag', '--merged', 'HEAD', '--list', 'v*', '--sort=-v:refname']])
+    expect(calls[1].slice(0, 2)).toEqual(['git', ['rev-list', '--count', 'refs/tags/v1.2.3$(id)..HEAD']])
+    calls.forEach(([, , options]) => expect(options.shell).toBeUndefined())
+  })
+
   test('falls back to v0.0.1 if no valid tags', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => '') // no tags
       .mockImplementationOnce(() => '3') // commits since HEAD
 
@@ -46,7 +59,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('respects disableAutoPatchCount option', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v2.1.4')
 
     const result = extractLatestVersionFromGitTag({ disableAutoPatchCount: true })
@@ -56,7 +69,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles prerelease and build tags correctly', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v1.0.0-beta.1+build.789') // tags
       .mockImplementationOnce(() => '0') // no new commits
 
@@ -69,7 +82,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('ignores invalid semver tags', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'abc\nv1.1\nv2.0.0') // tags
       .mockImplementationOnce(() => '0') // commits
 
@@ -79,7 +92,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('uses custom prefix correctly', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'rel1.0.0\nrel1.2.0') // tags
       .mockImplementationOnce(() => '2') // commits
 
@@ -90,7 +103,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles malformed version gracefully', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'not-a-version')
       .mockImplementationOnce(() => '3')
 
@@ -101,10 +114,10 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('uses --merged HEAD to only consider tags reachable from current branch', () => {
-    let capturedCmd = ''
-    ;(childProcess.execSync as jest.Mock)
-      .mockImplementationOnce((cmd: string) => {
-        capturedCmd = cmd
+    let capturedArgs: string[] = []
+    ;(childProcess.execFileSync as jest.Mock)
+      .mockImplementationOnce((_file: string, args: string[]) => {
+        capturedArgs = args
         // Simulate: on feature branch, only branch-specific and ancestor tags are reachable
         // (a newer tag on main added after branching is NOT included)
         return 'v1.2.0-branch.1\nv1.1.0'
@@ -113,7 +126,7 @@ describe('extractLatestVersionFromGitTag', () => {
 
     const result = extractLatestVersionFromGitTag()
 
-    expect(capturedCmd).toContain('--merged HEAD')
+    expect(capturedArgs.slice(0, 3)).toEqual(['tag', '--merged', 'HEAD'])
     // v1.2.0-branch.1 (1.2 > 1.1) is selected as the latest reachable tag
     // patch = 0 + 2 commits = 2
     expect(result.version).toBe('v1.2.2-branch.1')
@@ -122,7 +135,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles git tag command error gracefully', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => {
         throw new Error('fatal: not a git repository')
       })
@@ -136,7 +149,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles commit count error gracefully when git command fails', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v1.0.0') // successful tag fetch
       .mockImplementationOnce(() => {
         throw new Error('not a git repository')
@@ -149,7 +162,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles commit count error gracefully when using fallback version', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => '') // no tags
       .mockImplementationOnce(() => {
         throw new Error('failed to run git command')
@@ -162,7 +175,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles version with no semver parts gracefully', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'release') // not a valid semver, coerce returns null
       .mockImplementationOnce(() => '5')
 
@@ -178,7 +191,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('disables auto patch count when specified even with git errors', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v2.3.4')
 
     const result = extractLatestVersionFromGitTag({ disableAutoPatchCount: true })
@@ -189,7 +202,7 @@ describe('extractLatestVersionFromGitTag', () => {
 
   test('handles error when getting tags by returning default version', () => {
     const error = new Error('git command not found')
-    ;(childProcess.execSync as jest.Mock).mockImplementation(() => {
+    ;(childProcess.execFileSync as jest.Mock).mockImplementation(() => {
       throw error
     })
 
@@ -202,7 +215,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('parses version with all components correctly', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v2.5.1-rc.3+build.456')
       .mockImplementationOnce(() => '0')
 
@@ -217,7 +230,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles empty git output gracefully', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => '') // empty tag list
       .mockImplementationOnce(() => '0')
 
@@ -228,7 +241,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles version with trailing whitespace', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => 'v1.2.3\n  v1.1.0  \n') // tags with whitespace
       .mockImplementationOnce(() => '0')
 
@@ -242,7 +255,7 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('handles commit count parse errors gracefully with fallback version', () => {
-    ;(childProcess.execSync as jest.Mock)
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementationOnce(() => '') // no valid tags
       .mockImplementationOnce(() => 'not-a-number') // unparseable commit count
 
@@ -253,8 +266,8 @@ describe('extractLatestVersionFromGitTag', () => {
   })
 
   test('throws and handles unexpected error in main extractLatestVersionFromGitTag', () => {
-    // Force an error path by mocking execSync to fail on both attempts
-    ;(childProcess.execSync as jest.Mock)
+    // Force an error path by mocking execFileSync to fail on both attempts
+    ;(childProcess.execFileSync as jest.Mock)
       .mockImplementation(() => {
         throw new Error('Unexpected error')
       })
@@ -268,7 +281,7 @@ describe('extractLatestVersionFromGitTag', () => {
 
   describe('npm compatibility scenarios', () => {
     test('npm accepts standard version', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.2.3')
         .mockImplementationOnce(() => '0')
 
@@ -280,7 +293,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('npm accepts prerelease version', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v2.0.0-rc.1')
         .mockImplementationOnce(() => '0')
 
@@ -292,7 +305,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('npm accepts version with auto-incremented patch', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.0.0')
         .mockImplementationOnce(() => '5')
 
@@ -304,7 +317,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('npm accepts prerelease with auto-incremented patch', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.0.0-alpha')
         .mockImplementationOnce(() => '3')
 
@@ -318,7 +331,7 @@ describe('extractLatestVersionFromGitTag', () => {
 
   describe('.NET compatibility scenarios', () => {
     test('.NET accepts standard version without build metadata', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.2.3')
         .mockImplementationOnce(() => '0')
 
@@ -331,7 +344,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('.NET accepts prerelease version without build metadata', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v2.0.0-beta.1')
         .mockImplementationOnce(() => '0')
 
@@ -344,7 +357,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('.NET rejects build metadata - solution strips it', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.0.0+build.123')
         .mockImplementationOnce(() => '0')
 
@@ -357,7 +370,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('.NET rejects prerelease with build metadata - solution strips build only', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.0.0-rc.1+build.456')
         .mockImplementationOnce(() => '0')
 
@@ -371,7 +384,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('.NET accepts incremented patch version', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v2.1.0')
         .mockImplementationOnce(() => '4')
 
@@ -385,7 +398,7 @@ describe('extractLatestVersionFromGitTag', () => {
 
   describe('both npm and .NET compatibility', () => {
     test('returns valid version for both npm and .NET', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'v1.5.0-rc.2+metadata.789')
         .mockImplementationOnce(() => '3')
 
@@ -408,8 +421,8 @@ describe('extractLatestVersionFromGitTag', () => {
       ]
 
       versions.forEach(tag => {
-        ;(childProcess.execSync as jest.Mock).mockClear()
-        ;(childProcess.execSync as jest.Mock)
+        ;(childProcess.execFileSync as jest.Mock).mockClear()
+        ;(childProcess.execFileSync as jest.Mock)
           .mockImplementationOnce(() => tag)
           .mockImplementationOnce(() => '0')
 
@@ -422,7 +435,7 @@ describe('extractLatestVersionFromGitTag', () => {
     })
 
     test('supports custom prefix for npm and .NET', () => {
-      ;(childProcess.execSync as jest.Mock)
+      ;(childProcess.execFileSync as jest.Mock)
         .mockImplementationOnce(() => 'release-1.2.3\nrelease-1.0.0')
         .mockImplementationOnce(() => '5')
 
